@@ -33,10 +33,10 @@ namespace
             return;
 
         DrumEvent e;
-        e.ppq   = ppq;
+        e.ppq    = ppq;
         e.lenPpq = lenPpq;
-        e.piece = (juce::uint8) juce::jlimit (0, NumPieces - 1, piece);
-        e.vel   = (juce::uint8) juce::roundToInt (clampVel (vel));
+        e.piece  = (juce::uint8) juce::jlimit (0, NumPieces - 1, piece);
+        e.vel    = (juce::uint8) juce::roundToInt (clampVel (vel));
         pat.hits.push_back (e);
     }
 }
@@ -61,11 +61,22 @@ Pattern PatternGenerator::generate (const AnalysisResult& grid, const GenSetting
 
     const bool compound = (pat.sigDen == 8 && (pat.sigNum == 6 || pat.sigNum == 9 || pat.sigNum == 12));
     const int stepsPerBar = grid.stepsPerBar > 0 ? grid.stepsPerBar : (compound ? 12 : 16);
-    const int numBars = std::max (1, grid.numBars);
+    const double safeBarSec = grid.barSec > 0.01 ? grid.barSec : (240.0 / pat.quarterBpm) * ((double) pat.sigNum / (double) pat.sigDen);
+    const int numBars = std::max (1, (int) std::ceil ((grid.durationSec - grid.gridOrigin) / safeBarSec));
 
     const double barPpq = (double) pat.sigNum * (4.0 / (double) pat.sigDen);
     const double stepPpq = barPpq / (double) stepsPerBar;
+    const double safeStepSec = grid.stepSec > 0.001 ? grid.stepSec : (safeBarSec / (double) stepsPerBar);
     pat.lengthPpq = barPpq * (double) numBars;
+
+    // Precalcula energia maxima por paso a partir de grid.onsets
+    std::vector<float> stepEnergy ((size_t) (numBars * stepsPerBar), 0.0f);
+    for (const auto& o : grid.onsets)
+    {
+        const int idx = (int) std::floor ((o.time - grid.gridOrigin) / safeStepSec);
+        if (idx >= 0 && idx < (int) stepEnergy.size())
+            stepEnergy[(size_t) idx] = std::max (stepEnergy[(size_t) idx], juce::jlimit (0.0f, 1.0f, o.strength));
+    }
 
     const auto tpl = getTemplates (prof, stepsPerBar, compound);
     const float swing = settings.swingAuto ? prof.defaultSwing : juce::jlimit (0.5f, 0.75f, settings.swing);
@@ -84,8 +95,8 @@ Pattern PatternGenerator::generate (const AnalysisResult& grid, const GenSetting
     auto getStepEnergy = [&] (int bar, int step) -> float
     {
         const int idx = bar * stepsPerBar + step;
-        if (idx >= 0 && idx < (int) grid.stepEnergy.size())
-            return juce::jlimit (0.0f, 1.0f, grid.stepEnergy[(size_t) idx]);
+        if (idx >= 0 && idx < (int) stepEnergy.size())
+            return stepEnergy[(size_t) idx];
         return 0.0f;
     };
 

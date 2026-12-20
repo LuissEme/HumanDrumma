@@ -72,8 +72,8 @@ void TimelineView::paint (juce::Graphics& g)
     g.setColour (dragHover ? kAccent : kBorder);
     g.drawRoundedRectangle (r.reduced (0.5f), 8.0f, dragHover ? 2.0f : 1.0f);
 
-    const auto pat = proc.getPatternCopy();
-    if (pat.lengthPpq <= 0.0 || pat.hits.empty())
+    const auto* pat = proc.getPattern();
+    if (pat == nullptr || pat->lengthPpq <= 0.0 || pat->hits.empty())
     {
         g.setColour (dragHover ? kAccent : kMuted);
         g.setFont (juce::FontOptions (15.0f));
@@ -83,8 +83,8 @@ void TimelineView::paint (juce::Graphics& g)
     }
 
     const auto inner = r.reduced (10.0f);
-    const double len = pat.lengthPpq;
-    const double barPpq = (double) pat.sigNum * (4.0 / (double) pat.sigDen);
+    const double len = pat->lengthPpq;
+    const double barPpq = (double) pat->sigNum * (4.0 / (double) pat->sigDen);
     const int numBars = std::max (1, (int) std::ceil (len / barPpq));
 
     // Rejilla de compases
@@ -97,7 +97,7 @@ void TimelineView::paint (juce::Graphics& g)
 
     // 4 carriles: Platillos, Toms, Caja, Bombo
     const float laneH = inner.getHeight() / 4.0f;
-    for (const auto& h : pat.hits)
+    for (const auto& h : pat->hits)
     {
         int lane = 3;
         juce::Colour col = kAccent;
@@ -178,7 +178,7 @@ MidiMapPanel::MidiMapPanel (HumanDrummaProcessor& p) : proc (p)
 
     saveBtn.onClick = [this] { saveAs (presetBox.getText()); };
     saveAsBtn.onClick = [this] { askNameAndSave(); };
-    saveSoloBtn.onClick = [this] { saveAs ("SoloDrum 2"); };
+    saveSoloBtn.onClick = [this] { saveAs (hd::DrumMapPresets::soloDrumName); };
     gmBtn.onClick = [this]
     {
         const auto gm = hd::gmDrumMap();
@@ -204,7 +204,7 @@ MidiMapPanel::MidiMapPanel (HumanDrummaProcessor& p) : proc (p)
             rows[(size_t) i].noteName.setText (juce::MidiMessage::getMidiNoteName (n, true, true, 3),
                                                juce::dontSendNotification);
         };
-        row.test.onClick = [this, i] { proc.triggerPreviewPiece (i, 108); };
+        row.test.onClick = [this, i] { proc.auditionPiece (i); };
 
         addAndMakeVisible (row.name);
         addAndMakeVisible (row.note);
@@ -219,7 +219,7 @@ MidiMapPanel::MidiMapPanel (HumanDrummaProcessor& p) : proc (p)
         row.noteName.setText (juce::MidiMessage::getMidiNoteName (n, true, true, 3), juce::dontSendNotification);
     }
 
-    refreshPresets ("General MIDI");
+    refreshPresets (hd::DrumMapPresets::gmName);
 }
 
 void MidiMapPanel::paint (juce::Graphics& g)
@@ -271,7 +271,7 @@ void MidiMapPanel::resized()
 void MidiMapPanel::refreshPresets (const juce::String& select)
 {
     presetBox.clear (juce::dontSendNotification);
-    const auto names = hd::DrumMapPresets::getPresetNames();
+    const auto names = hd::DrumMapPresets::list();
     int id = 1, selId = 1;
     for (const auto& n : names)
     {
@@ -287,7 +287,7 @@ void MidiMapPanel::refreshPresets (const juce::String& select)
 void MidiMapPanel::applyPreset (const juce::String& name)
 {
     hd::DrumMap m {};
-    if (hd::DrumMapPresets::loadPreset (name, m))
+    if (hd::DrumMapPresets::load (name, m))
         for (int i = 0; i < hd::NumPieces; ++i)
             rows[(size_t) i].note.setValue (m[(size_t) i], juce::sendNotification);
 }
@@ -299,14 +299,14 @@ void MidiMapPanel::saveAs (const juce::String& name)
     hd::DrumMap m {};
     for (int i = 0; i < hd::NumPieces; ++i)
         m[(size_t) i] = (int) rows[(size_t) i].note.getValue();
-    hd::DrumMapPresets::savePreset (name.trim(), m);
+    hd::DrumMapPresets::save (name.trim(), m);
     refreshPresets (name.trim());
 }
 
 void MidiMapPanel::askNameAndSave()
 {
     auto* aw = new juce::AlertWindow ("Guardar preset MIDI", "Nombre del preset:", juce::MessageBoxIconType::NoIcon);
-    aw->addTextEditor ("name", "SoloDrum 2");
+    aw->addTextEditor ("name", hd::DrumMapPresets::soloDrumName);
     aw->addButton ("Guardar", 1, juce::KeyPress (juce::KeyPress::returnKey));
     aw->addButton ("Cancelar", 0, juce::KeyPress (juce::KeyPress::escapeKey));
     aw->enterModalState (true, juce::ModalCallbackFunction::create ([this, aw] (int res)
@@ -395,11 +395,15 @@ HumanDrummaEditor::HumanDrummaEditor (HumanDrummaProcessor& p)
         liveAtt = std::make_unique<juce::ButtonParameterAttachment> (*param, liveBtn);
 
     loadBtn.onClick = [this] { chooseAudio(); };
-    regenBtn.onClick = [this] { proc.regeneratePattern(); };
+    regenBtn.onClick = [this] { proc.newVariation(); };
     exportBtn.onClick = [this] { exportMidi(); };
 
-    dragPad.isReady = [this] { return ! proc.getPatternCopy().hits.empty(); };
-    dragPad.prepareFile = [this] { return proc.writeTempMidiFile(); };
+    dragPad.isReady = [this]
+    {
+        const auto* pat = proc.getPattern();
+        return pat != nullptr && ! pat->hits.empty();
+    };
+    dragPad.prepareFile = [this] { return proc.exportTempMidi(); };
 
     addChildComponent (mapPanel);
     proc.addChangeListener (this);
@@ -549,21 +553,24 @@ void HumanDrummaEditor::showTab (int tab)
 
 void HumanDrummaEditor::updateInfo()
 {
-    const auto pat = proc.getPatternCopy();
-    if (pat.hits.empty())
+    const auto* pat = proc.getPattern();
+    if (pat == nullptr || pat->hits.empty())
     {
         infoLabel.setText ("Sin audio analizado", juce::dontSendNotification);
-        statusLabel.setText ("Listo", juce::dontSendNotification);
+        statusLabel.setText (proc.getStatusText(), juce::dontSendNotification);
     }
     else
     {
-        infoLabel.setText (juce::String (pat.quarterBpm, 1) + " BPM | "
-                           + juce::String (pat.sigNum) + "/" + juce::String (pat.sigDen)
-                           + " | " + pat.styleName, juce::dontSendNotification);
-        statusLabel.setText (juce::String ((int) pat.hits.size()) + " golpes MIDI generados",
+        infoLabel.setText (juce::String (pat->quarterBpm, 1) + " BPM | "
+                           + juce::String (pat->sigNum) + "/" + juce::String (pat->sigDen)
+                           + " | " + pat->styleName, juce::dontSendNotification);
+        statusLabel.setText (juce::String ((int) pat->hits.size()) + " golpes MIDI generados",
                              juce::dontSendNotification);
     }
-    fileLabel.setText (proc.getLoadedFileName(), juce::dontSendNotification);
+
+    const auto path = proc.getAudioPath();
+    fileLabel.setText (path.isNotEmpty() ? juce::File (path).getFileName() : juce::String(),
+                       juce::dontSendNotification);
 }
 
 void HumanDrummaEditor::chooseAudio()
@@ -584,13 +591,13 @@ void HumanDrummaEditor::exportMidi()
 {
     chooser = std::make_unique<juce::FileChooser> ("Exportar groove MIDI",
                                                    juce::File::getSpecialLocation (juce::File::userDesktopDirectory)
-                                                       .getChildFile ("HumanDrumma.mid"),
+                                                       .getChildFile (proc.suggestedMidiName()),
                                                    "*.mid");
     chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles,
                           [this] (const juce::FileChooser& fc)
                           {
                               const auto f = fc.getResult();
                               if (f != juce::File())
-                                  proc.exportMidiToFile (f);
+                                  proc.writeMidiFile (f);
                           });
 }
