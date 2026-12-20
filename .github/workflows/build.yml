@@ -1,0 +1,74 @@
+name: Build HumanDrumma VST3
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: Windows
+          - os: macos-latest
+            name: macOS
+    runs-on: ${{ matrix.os }}
+    name: VST3 (${{ matrix.name }})
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configurar (Windows)
+        if: runner.os == 'Windows'
+        run: cmake -S . -B build -A x64
+
+      - name: Configurar (macOS)
+        if: runner.os == 'macOS'
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Compilar
+        run: cmake --build build --config Release --target HumanDrumma_VST3 --parallel
+
+      - name: Reunir el .vst3
+        shell: bash
+        run: |
+          mkdir -p dist
+          found=$(find build -type d -name "HumanDrumma.vst3" | head -n 1)
+          if [ -z "$found" ]; then
+            echo "No se encontro HumanDrumma.vst3"
+            find build -name "*.vst3"
+            exit 1
+          fi
+          cp -R "$found" dist/HumanDrumma.vst3
+          find dist | head -n 40
+
+      - name: Subir artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: HumanDrumma-VST3-${{ matrix.name }}
+          path: dist
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Comprimir
+        run: |
+          cd artifacts
+          for d in */; do (cd "$d" && zip -r "../${d%/}.zip" .); done
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*.zip
