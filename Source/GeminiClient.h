@@ -14,7 +14,7 @@ public:
     struct Request
     {
         juce::String apiKey;
-        juce::String model = "gemini-2.5-flash";
+        juce::String model = "gemini-flash-latest";
         juce::String userPrompt;
         const AnalysisResult* analysis = nullptr;
         const Pattern* currentPattern = nullptr; // nullptr si generas desde cero
