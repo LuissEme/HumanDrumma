@@ -123,6 +123,7 @@ private:
     std::array<juce::TextButton, hd::NumPieces> mapAuditionBtns;
 
     juce::Label aiTitleLbl, aiKeyLbl, aiPromptLbl, aiResultLbl;
+    juce::ComboBox aiModelBox;
     juce::TextEditor aiKeyEdit, aiPromptEdit;
     juce::TextButton aiSaveKeyBtn { "Guardar Key" };
     juce::TextButton aiGenerateBtn { juce::String::fromUTF8 ("Generar patrón con IA") };

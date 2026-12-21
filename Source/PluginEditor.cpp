@@ -629,8 +629,16 @@ HumanDrummaEditor::HumanDrummaEditor (HumanDrummaProcessor& p)
         addChildComponent (ab);
     }
 
-    aiTitleLbl.setText (juce::String::fromUTF8 ("Asistente IA - Gemini 2.5 Flash"), juce::dontSendNotification);
+    aiTitleLbl.setText (juce::String::fromUTF8 ("Asistente IA - Gemini"), juce::dontSendNotification);
     aiTitleLbl.setFont (juce::FontOptions (15.0f, juce::Font::bold));
+
+    aiModelBox.addItem ("gemini-flash-latest", 1);
+    aiModelBox.addItem ("gemini-flash-lite-latest", 2);
+    aiModelBox.addItem ("gemini-2.5-flash", 3);
+    aiModelBox.addItem ("gemini-2.5-pro", 4);
+    aiModelBox.setEditableText (true);
+    aiModelBox.setSelectedId (1, juce::dontSendNotification);
+
     aiKeyLbl.setText ("API Key de Gemini (se guarda en tu PC):", juce::dontSendNotification);
     aiPromptLbl.setText (juce::String::fromUTF8 ("Instrucción musical (estilo, vibra, fills, ghost notes):"), juce::dontSendNotification);
     aiResultLbl.setColour (juce::Label::textColourId, kAccentCyan);
@@ -655,7 +663,7 @@ HumanDrummaEditor::HumanDrummaEditor (HumanDrummaProcessor& p)
     aiHumanizeBtn.onClick = [this] { runGemini (true); };
 
     for (juce::Component* c : std::initializer_list<juce::Component*> {
-             &aiTitleLbl, &aiKeyLbl, &aiKeyEdit, &aiSaveKeyBtn,
+             &aiTitleLbl, &aiModelBox, &aiKeyLbl, &aiKeyEdit, &aiSaveKeyBtn,
              &aiPromptLbl, &aiPromptEdit, &aiGenerateBtn, &aiHumanizeBtn, &aiResultLbl })
         addChildComponent (*c);
 
@@ -715,7 +723,7 @@ void HumanDrummaEditor::setActiveTab (Tab t)
     }
 
     for (juce::Component* c : std::initializer_list<juce::Component*> {
-             &aiTitleLbl, &aiKeyLbl, &aiKeyEdit, &aiSaveKeyBtn,
+             &aiTitleLbl, &aiModelBox, &aiKeyLbl, &aiKeyEdit, &aiSaveKeyBtn,
              &aiPromptLbl, &aiPromptEdit, &aiGenerateBtn, &aiHumanizeBtn, &aiResultLbl })
         c->setVisible (a);
 
@@ -728,11 +736,12 @@ void HumanDrummaEditor::runGemini (bool humanizeMode)
     aiBusy = true;
     aiGenerateBtn.setEnabled (false);
     aiHumanizeBtn.setEnabled (false);
-    aiResultLbl.setText (juce::String::fromUTF8 (humanizeMode ? "Humanizando patrón con Gemini..." : "Generando patrón con Gemini..."),
+    aiResultLbl.setText (juce::String::fromUTF8 (humanizeMode ? "Humanizando patrón con Gemini..." : "Generando patrón con IA..."),
                          juce::dontSendNotification);
 
     hd::GeminiClient::Request req;
     req.apiKey = aiKeyEdit.getText().trim();
+    req.model = aiModelBox.getText().trim();
     req.userPrompt = aiPromptEdit.getText();
     req.analysis = processor.getGrid().get();
     req.currentPattern = processor.getPattern();
@@ -748,15 +757,14 @@ void HumanDrummaEditor::runGemini (bool humanizeMode)
         safeThis->aiGenerateBtn.setEnabled (true);
         safeThis->aiHumanizeBtn.setEnabled (true);
 
-              if (! ok)
-      {
-          juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon,
-                                                  "Error de Gemini",
-                                                  err);
-          safeThis->aiResultLbl.setText ("Error: " + err.substring (0, 60), juce::dontSendNotification);
-          return;
-      }
-
+        if (! ok)
+        {
+            juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon,
+                                                    "Error de Gemini",
+                                                    err);
+            safeThis->aiResultLbl.setText ("Error: " + err.substring (0, 60), juce::dontSendNotification);
+            return;
+        }
 
         auto ptr = std::make_unique<hd::Pattern> (std::move (pat));
         const int count = (int) ptr->hits.size();
@@ -880,7 +888,8 @@ void HumanDrummaEditor::resized()
         mapAuditionBtns[(size_t) i].setBounds (x + 170, y, 30, 24);
     }
 
-    aiTitleLbl.setBounds    (34, 266, 400, 26);
+    aiTitleLbl.setBounds    (34, 266, 220, 26);
+    aiModelBox.setBounds    (264, 266, 230, 26);
     aiKeyLbl.setBounds      (34, 302, 280, 22);
     aiKeyEdit.setBounds     (34, 326, 690, 28);
     aiSaveKeyBtn.setBounds  (736, 326, 148, 28);
