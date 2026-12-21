@@ -748,11 +748,15 @@ void HumanDrummaEditor::runGemini (bool humanizeMode)
         safeThis->aiGenerateBtn.setEnabled (true);
         safeThis->aiHumanizeBtn.setEnabled (true);
 
-        if (! ok)
-        {
-            safeThis->aiResultLbl.setText ("Error: " + err, juce::dontSendNotification);
-            return;
-        }
+              if (! ok)
+      {
+          juce::AlertWindow::showMessageBoxAsync (juce::AlertWindow::WarningIcon,
+                                                  "Error de Gemini",
+                                                  err);
+          safeThis->aiResultLbl.setText ("Error: " + err.substring (0, 60), juce::dontSendNotification);
+          return;
+      }
+
 
         auto ptr = std::make_unique<hd::Pattern> (std::move (pat));
         const int count = (int) ptr->hits.size();

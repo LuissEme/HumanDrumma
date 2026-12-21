@@ -283,7 +283,7 @@ void GeminiClient::generatePatternAsync (
         const auto responseStr = stream->readEntireStreamAsString();
         if (statusCode < 200 || statusCode >= 300)
         {
-            juce::String detail = responseStr.substring (0, 140).replaceCharacters ("\r\n", "  ");
+            juce::String detail = responseStr.replaceCharacters ("\r\n", " ");
             juce::MessageManager::callAsync ([onComplete, statusCode, detail]
             {
                 onComplete (false, {}, "HTTP " + juce::String (statusCode) + ": " + detail);
