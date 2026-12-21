@@ -63,6 +63,8 @@ public:
     juce::String suggestedMidiName() const;
 
     void newVariation();
+    void applyExternalPattern (std::unique_ptr<hd::Pattern> p, const juce::String& status = {});
+
 
     juce::AudioProcessorValueTreeState apvts;
 

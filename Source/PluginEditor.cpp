@@ -12,6 +12,11 @@ namespace
     const juce::Colour kAccent2   (0xffff8a4c);
     const juce::Colour kText      (0xffe9edf5);
     const juce::Colour kMuted     (0xff8e96a8);
+
+    juce::String utf8 (const char* s)
+    {
+        return juce::String (juce::CharPointer_UTF8 (s));
+    }
 }
 
 //==============================================================================
@@ -72,17 +77,48 @@ void TimelineView::paint (juce::Graphics& g)
     g.setColour (dragHover ? kAccent : kBorder);
     g.drawRoundedRectangle (r.reduced (0.5f), 8.0f, dragHover ? 2.0f : 1.0f);
 
+    const auto inner = r.reduced (10.0f);
+    const float labelColW = 42.0f;
+    const auto gridArea = inner.withTrimmedLeft (labelColW);
+    const float laneH = gridArea.getHeight() / 4.0f;
+
+    // 4 carriles: Platillos, Toms, Caja, Bombo (siempre visibles estilo Bandmate)
+    const char* laneNames[4] = { "CYM", "TOM", "SNR", "KCK" };
+    const juce::Colour laneCols[4] = {
+        juce::Colour (0xff4ad9a8),
+        juce::Colour (0xff9b7bff),
+        kAccent,
+        kAccent2
+    };
+
+    for (int l = 0; l < 4; ++l)
+    {
+        const auto laneRect = juce::Rectangle<float> (inner.getX(), gridArea.getY() + l * laneH, inner.getWidth(), laneH);
+        if ((l % 2) == 1)
+        {
+            g.setColour (juce::Colour (0xff14171f));
+            g.fillRect (laneRect);
+        }
+
+        g.setColour (laneCols[l].withAlpha (0.85f));
+        g.setFont (juce::FontOptions (11.0f, juce::Font::bold));
+        g.drawText (laneNames[l], (int) inner.getX(), (int) laneRect.getY(), (int) labelColW - 4, (int) laneH,
+                    juce::Justification::centredLeft);
+
+        g.setColour (juce::Colour (0xff1f2430));
+        g.drawHorizontalLine ((int) laneRect.getBottom(), inner.getX(), inner.getRight());
+    }
+
     const auto* pat = proc.getPattern();
     if (pat == nullptr || pat->lengthPpq <= 0.0 || pat->hits.empty())
     {
         g.setColour (dragHover ? kAccent : kMuted);
-        g.setFont (juce::FontOptions (15.0f));
-        g.drawFittedText ("Arrastra un archivo .wav o .mp3 aqui\no pulsa \"Cargar audio...\"",
-                          getLocalBounds().reduced (16), juce::Justification::centred, 3);
+        g.setFont (juce::FontOptions (14.5f));
+        g.drawFittedText (utf8 ("Arrastra un archivo .wav o .mp3 aqu\xc3\xad\no pulsa \"Cargar audio...\""),
+                          gridArea.toNearestInt().reduced (16), juce::Justification::centred, 3);
         return;
     }
 
-    const auto inner = r.reduced (10.0f);
     const double len = pat->lengthPpq;
     const double barPpq = (double) pat->sigNum * (4.0 / (double) pat->sigDen);
     const int numBars = std::max (1, (int) std::ceil (len / barPpq));
@@ -90,39 +126,29 @@ void TimelineView::paint (juce::Graphics& g)
     // Rejilla de compases
     for (int b = 0; b <= numBars; ++b)
     {
-        const float x = inner.getX() + (float) ((b * barPpq) / len) * inner.getWidth();
+        const float x = gridArea.getX() + (float) ((b * barPpq) / len) * gridArea.getWidth();
         g.setColour (juce::Colour (0xff262b36));
-        g.drawVerticalLine ((int) x, inner.getY(), inner.getBottom());
+        g.drawVerticalLine ((int) x, gridArea.getY(), gridArea.getBottom());
     }
 
-    // 4 carriles: Platillos, Toms, Caja, Bombo
-    const float laneH = inner.getHeight() / 4.0f;
     for (const auto& h : pat->hits)
     {
         int lane = 3;
-        juce::Colour col = kAccent;
         if (h.piece == hd::Kick)
-        {
-            lane = 3; col = kAccent2;
-        }
+            lane = 3;
         else if (h.piece == hd::Snare || h.piece == hd::SideStick || h.piece == hd::Rimshot)
-        {
-            lane = 2; col = kAccent;
-        }
+            lane = 2;
         else if (h.piece >= hd::TomHi && h.piece <= hd::TomFloor)
-        {
-            lane = 1; col = juce::Colour (0xff9b7bff);
-        }
+            lane = 1;
         else
-        {
-            lane = 0; col = juce::Colour (0xff4ad9a8);
-        }
+            lane = 0;
 
-        const float x = inner.getX() + (float) (h.ppq / len) * inner.getWidth();
-        const float y = inner.getY() + (float) lane * laneH + laneH * 0.18f;
-        const float bh = laneH * 0.64f * juce::jlimit (0.35f, 1.0f, (float) h.vel / 127.0f);
-        g.setColour (col.withAlpha (0.85f));
-        g.fillRoundedRectangle (x, y + (laneH * 0.64f - bh), 4.5f, bh, 1.5f);
+        const float x = gridArea.getX() + (float) (h.ppq / len) * gridArea.getWidth();
+        const float y = gridArea.getY() + (float) lane * laneH + laneH * 0.16f;
+        const float maxH = laneH * 0.68f;
+        const float bh = maxH * juce::jlimit (0.35f, 1.0f, (float) h.vel / 127.0f);
+        g.setColour (laneCols[lane].withAlpha (0.88f));
+        g.fillRoundedRectangle (x, y + (maxH - bh), 4.5f, bh, 1.5f);
     }
 }
 
@@ -197,6 +223,7 @@ MidiMapPanel::MidiMapPanel (HumanDrummaProcessor& p) : proc (p)
         const auto& info = hd::pieceInfo (i);
         row.name.setText (info.label, juce::dontSendNotification);
         row.note.setRange (0, 127, 1);
+        row.note.setNumDecimalPlacesToDisplay (0);
         row.noteName.setColour (juce::Label::textColourId, kMuted);
         row.note.onValueChange = [this, i]
         {
@@ -352,8 +379,9 @@ HumanDrummaEditor::HumanDrummaEditor (HumanDrummaProcessor& p)
     addGroove (exportBtn);
     addGroove (dragPad);
 
+    regenBtn.setButtonText (utf8 ("Nueva variaci\xc3\xb3n"));
     styleL.setText ("Estilo", juce::dontSendNotification);
-    meterL.setText ("Comp\xc3\xa1s", juce::dontSendNotification);
+    meterL.setText (utf8 ("Comp\xc3\xa1s"), juce::dontSendNotification);
     bpmL.setText ("BPM", juce::dontSendNotification);
     startL.setText ("Inicio", juce::dontSendNotification);
     chanL.setText ("Canal", juce::dontSendNotification);
@@ -370,14 +398,14 @@ HumanDrummaEditor::HumanDrummaEditor (HumanDrummaProcessor& p)
         styleBox.addItem (styles[i], i + 1);
     meterBox.addItemList ({ "Auto", "4/4", "3/4", "6/8" }, 1);
 
-    makeKnob (kKick,    "KICK",    "kick");
-    makeKnob (kSnare,   "SNARE",   "snare");
-    makeKnob (kCym,     "CYMBALS", "cymbals");
-    makeKnob (kFills,   "FILLS",   "fills");
-    makeKnob (kFollow,  "FOLLOW",  "follow");
-    makeKnob (kSwing,   "SWING",   "swing");
-    makeKnob (kHumVel,  "HUM VEL", "humVel");
-    makeKnob (kHumTime, "HUM TIME","humTime");
+    makeKnob (kKick,    "KICK",     "kick");
+    makeKnob (kSnare,   "SNARE",    "snare");
+    makeKnob (kCym,     "CYMBALS",  "cymbals");
+    makeKnob (kFills,   "FILLS",    "fills");
+    makeKnob (kFollow,  "FOLLOW",   "follow");
+    makeKnob (kSwing,   "SWING",    "swing");
+    makeKnob (kHumVel,  "HUM VEL",  "humVel");
+    makeKnob (kHumTime, "HUM TIME", "humTime");
 
     if (auto* param = proc.apvts.getParameter ("style"))
         styleAtt = std::make_unique<juce::ComboBoxParameterAttachment> (*param, styleBox);
@@ -393,6 +421,11 @@ HumanDrummaEditor::HumanDrummaEditor (HumanDrummaProcessor& p)
         swingAutoAtt = std::make_unique<juce::ButtonParameterAttachment> (*param, swingAutoBtn);
     if (auto* param = proc.apvts.getParameter ("liveOut"))
         liveAtt = std::make_unique<juce::ButtonParameterAttachment> (*param, liveBtn);
+
+    // Formato limpio sin 0.0000000
+    bpmSlider.setNumDecimalPlacesToDisplay (1);
+    startBar.setNumDecimalPlacesToDisplay (0);
+    chanSlider.setNumDecimalPlacesToDisplay (0);
 
     loadBtn.onClick = [this] { chooseAudio(); };
     regenBtn.onClick = [this] { proc.newVariation(); };
@@ -423,7 +456,7 @@ void HumanDrummaEditor::makeKnob (Knob& k, const juce::String& text, const char*
     k.label.setJustificationType (juce::Justification::centred);
     k.label.setColour (juce::Label::textColourId, kMuted);
     k.label.setFont (juce::FontOptions (11.0f, juce::Font::bold));
-    k.slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 52, 18);
+    k.slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 60, 18);
     addAndMakeVisible (k.slider);
     addAndMakeVisible (k.label);
     grooveComps.push_back (&k.slider);
@@ -431,6 +464,12 @@ void HumanDrummaEditor::makeKnob (Knob& k, const juce::String& text, const char*
 
     if (auto* param = proc.apvts.getParameter (paramId))
         k.att = std::make_unique<juce::SliderParameterAttachment> (*param, k.slider);
+
+    // Evita que los parametros 0..1 o 0..100 muestren 0.0000...
+    if (k.slider.getMaximum() <= 1.01)
+        k.slider.setNumDecimalPlacesToDisplay (2);
+    else
+        k.slider.setNumDecimalPlacesToDisplay (0);
 }
 
 void HumanDrummaEditor::paint (juce::Graphics& g)
