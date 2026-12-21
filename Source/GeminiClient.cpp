@@ -223,7 +223,7 @@ void GeminiClient::generatePatternAsync (
     }
 
     const juce::String apiKey = req.apiKey.trim();
-    const juce::String model  = req.model.trim().isNotEmpty() ? req.model.trim() : "gemini-2.5-flash";
+    const juce::String model  = req.model.trim().isNotEmpty() ? req.model.trim() : "gemini-2.0-flash";
     const juce::String prompt = buildPromptText (req);
 
     AnalysisResult gridCopy;

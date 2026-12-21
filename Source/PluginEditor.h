@@ -8,8 +8,6 @@
 #include <array>
 #include <memory>
 
-//==============================================================================
-// LookAndFeel estilo hardware de estudio (oscuro, biseles, perillas LED)
 class StudioLookAndFeel : public juce::LookAndFeel_V4
 {
 public:
@@ -25,8 +23,6 @@ public:
     void drawToggleButton (juce::Graphics&, juce::ToggleButton&, bool isMouseOver, bool isButtonDown) override;
 };
 
-//==============================================================================
-// Timeline interactivo con 4 carriles (CYM / TOM / SNR / KCK), Mute/Solo y edición directa
 class EditableTimeline : public juce::Component
 {
 public:
@@ -42,9 +38,9 @@ public:
     void setZoom (double barsVisible);
 
 private:
-    static constexpr int kHeaderW = 86;
-    static constexpr int kRulerH  = 22;
-    static constexpr int kNumLanes = 4; // 0: CYM, 1: TOM, 2: SNR, 3: KCK
+    static constexpr int kHeaderW  = 86;
+    static constexpr int kRulerH   = 22;
+    static constexpr int kNumLanes = 4;
 
     static int laneForPiece (int piece);
     static int defaultPieceForLane (int lane);
@@ -61,8 +57,8 @@ private:
     std::array<bool, kNumLanes> laneMute { false, false, false, false };
     std::array<bool, kNumLanes> laneSolo { false, false, false, false };
 
-    double viewStartPpq = 0.0;
-    double viewLengthPpq = 32.0; // 8 compases en 4/4 por defecto
+    double viewStartPpq  = 0.0;
+    double viewLengthPpq = 32.0;
 
     int dragHitIndex = -1;
     int dragStartVel = 100;
@@ -72,8 +68,6 @@ private:
     juce::TextButton muteBtns[kNumLanes], soloBtns[kNumLanes];
 };
 
-//==============================================================================
-// Editor principal de HumanDrumma
 class HumanDrummaEditor : public juce::AudioProcessorEditor,
                           public juce::ChangeListener,
                           public juce::FileDragAndDropTarget
@@ -102,16 +96,13 @@ private:
 
     Tab activeTab = Tab::Groove;
 
-    // Header
     juce::Label titleLabel, statusLabel;
     juce::TextButton tabGrooveBtn { "GROOVE" }, tabMapBtn { "MIDI MAP" }, tabAiBtn { "IA (GEMINI)" };
 
-    // Timeline compartido
     EditableTimeline timeline;
 
-    // --- Tab: GROOVE ---
     juce::TextButton loadAudioBtn { "Cargar audio..." };
-    juce::TextButton newVarBtn { "Nueva variación" };
+    juce::TextButton newVarBtn { juce::String::fromUTF8 ("Nueva variación") };
     juce::Label audioNameLabel, styleLabel, meterLabel, bpmLabel, infoFooterLabel;
     juce::ComboBox styleBox, meterBox;
     juce::Slider bpmSlider;
@@ -124,23 +115,20 @@ private:
     juce::TextButton exportMidiBtn { "Exportar .mid" };
     juce::Label startBarLbl, channelLbl;
     juce::Slider startBarSlider, channelSlider;
-    juce::ToggleButton swingAutoBtn { "Auto" }, liveMidiBtn { "MIDI en vivo" };
+    juce::ToggleButton swingAutoBtn { "Swing auto" }, liveMidiBtn { "MIDI en vivo" };
 
-    // --- Tab: MIDI MAP ---
     juce::Label mapHintLabel;
     std::array<juce::Label, hd::NumPieces> mapPieceLabels;
     std::array<juce::Slider, hd::NumPieces> mapNoteSliders;
     std::array<juce::TextButton, hd::NumPieces> mapAuditionBtns;
 
-    // --- Tab: IA (GEMINI) ---
     juce::Label aiTitleLbl, aiKeyLbl, aiPromptLbl, aiResultLbl;
     juce::TextEditor aiKeyEdit, aiPromptEdit;
     juce::TextButton aiSaveKeyBtn { "Guardar Key" };
-    juce::TextButton aiGenerateBtn { "Generar patrón con IA" };
+    juce::TextButton aiGenerateBtn { juce::String::fromUTF8 ("Generar patrón con IA") };
     juce::TextButton aiHumanizeBtn { "Humanizar / Variar con IA" };
     bool aiBusy = false;
 
-    // APVTS attachments
     using SliderAtt = juce::AudioProcessorValueTreeState::SliderAttachment;
     using ComboAtt  = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
     using ButtonAtt = juce::AudioProcessorValueTreeState::ButtonAttachment;

@@ -1,6 +1,7 @@
 #include "PluginEditor.h"
 #include <algorithm>
 #include <cmath>
+#include <initializer_list>
 
 namespace
 {
@@ -31,7 +32,6 @@ namespace
 }
 
 //==============================================================================
-// StudioLookAndFeel
 StudioLookAndFeel::StudioLookAndFeel()
 {
     setColour (juce::Label::textColourId, kTextMain);
@@ -58,13 +58,11 @@ void StudioLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int w
     const auto cy = bounds.getCentreY();
     const float angle = startAngle + pos * (endAngle - startAngle);
 
-    // Pista de fondo
     juce::Path bgArc;
     bgArc.addCentredArc (cx, cy, radius, radius, 0.0f, startAngle, endAngle, true);
     g.setColour (juce::Colour (0xff10131b));
     g.strokePath (bgArc, juce::PathStrokeType (4.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
-    // Arco LED activo
     if (pos > 0.001f)
     {
         juce::Path valArc;
@@ -75,7 +73,6 @@ void StudioLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int w
         g.strokePath (valArc, juce::PathStrokeType (4.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     }
 
-    // Cuerpo metálico de la perilla
     const float kr = radius - 6.0f;
     juce::ColourGradient knobGrad (juce::Colour (0xff394156), cx, cy - kr,
                                    juce::Colour (0xff151923), cx, cy + kr, false);
@@ -85,7 +82,6 @@ void StudioLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int w
     g.setColour (juce::Colours::black.withAlpha (0.55f));
     g.drawEllipse (cx - kr, cy - kr, kr * 2.0f, kr * 2.0f, 1.5f);
 
-    // Indicador blanco
     juce::Path pointer;
     pointer.addRoundedRectangle (-1.4f, -kr + 3.0f, 2.8f, kr * 0.48f, 1.2f);
     g.setColour (juce::Colours::white);
@@ -154,7 +150,6 @@ void StudioLookAndFeel::drawToggleButton (juce::Graphics& g, juce::ToggleButton&
 }
 
 //==============================================================================
-// EditableTimeline
 EditableTimeline::EditableTimeline (HumanDrummaProcessor& p) : processor (p)
 {
     for (int i = 0; i < kNumLanes; ++i)
@@ -181,13 +176,13 @@ int EditableTimeline::laneForPiece (int piece)
     {
         case hd::HatClosed: case hd::HatOpen: case hd::HatPedal:
         case hd::Crash1: case hd::Crash2: case hd::Ride:
-            return 0; // CYM
+            return 0;
         case hd::TomHi: case hd::TomMid: case hd::TomFloor:
-            return 1; // TOM
+            return 1;
         case hd::Snare: case hd::SideStick: case hd::Rimshot:
-            return 2; // SNR
+            return 2;
         default:
-            return 3; // KCK
+            return 3;
     }
 }
 
@@ -266,7 +261,6 @@ void EditableTimeline::paint (juce::Graphics& g)
     const float laneH = (float) std::max (1, getHeight() - kRulerH) / (float) kNumLanes;
     const bool anySolo = laneSolo[0] || laneSolo[1] || laneSolo[2] || laneSolo[3];
 
-    // Regla superior de compases
     g.setColour (juce::Colour (0xff12151f));
     g.fillRoundedRectangle (bounds.getX() + 1, bounds.getY() + 1, bounds.getWidth() - 2, (float) kRulerH, 7.0f);
     g.setColour (kTextMuted);
@@ -276,7 +270,6 @@ void EditableTimeline::paint (juce::Graphics& g)
     const auto* pat = processor.getPattern();
     const double barPpq = pat ? (double) pat->sigNum * (4.0 / (double) pat->sigDen) : 4.0;
 
-    // Líneas de compás y subdivisiones
     const double endPpq = viewStartPpq + viewLengthPpq;
     for (double p = std::floor (viewStartPpq / barPpq) * barPpq; p <= endPpq; p += barPpq * 0.25)
     {
@@ -293,7 +286,6 @@ void EditableTimeline::paint (juce::Graphics& g)
         }
     }
 
-    // Carriles y etiquetas
     for (int i = 0; i < kNumLanes; ++i)
     {
         const float y = (float) kRulerH + (float) i * laneH;
@@ -308,12 +300,11 @@ void EditableTimeline::paint (juce::Graphics& g)
         g.drawHorizontalLine ((int) (y + laneH), 1.0f, bounds.getRight() - 1.0f);
     }
 
-    // Dibujar golpes MIDI
     if (pat == nullptr)
     {
         g.setColour (kTextMuted);
         g.setFont (13.0f);
-        g.drawText ("Carga un audio o genera un patrón con IA — Clic: agregar | Clic der.: borrar | Arrastrar vert.: velocidad",
+        g.drawText (juce::String::fromUTF8 ("Carga un audio o genera un patrón con IA — Clic: agregar | Clic der.: borrar | Arrastrar vert.: velocidad"),
                     kHeaderW, kRulerH, getWidth() - kHeaderW, getHeight() - kRulerH, juce::Justification::centred);
         return;
     }
@@ -397,7 +388,6 @@ void EditableTimeline::mouseDown (const juce::MouseEvent& e)
 
     const int idx = findHitIndexAt (e.position);
 
-    // Clic derecho: borrar golpe
     if (e.mods.isRightButtonDown())
     {
         if (idx >= 0)
@@ -409,7 +399,6 @@ void EditableTimeline::mouseDown (const juce::MouseEvent& e)
         return;
     }
 
-    // Clic izquierdo en golpe existente: preparar arrastre de velocidad
     if (idx >= 0)
     {
         dragHitIndex = idx;
@@ -419,7 +408,6 @@ void EditableTimeline::mouseDown (const juce::MouseEvent& e)
         return;
     }
 
-    // Clic izquierdo en vacío: agregar golpe nuevo cuantizado a semicorchea (0.25 ppq)
     const int lane = yToLane (e.position.y);
     const double rawPpq = xToPpq (e.position.x);
     const double snapPpq = std::max (0.0, std::round (rawPpq * 4.0) * 0.25);
@@ -469,14 +457,12 @@ void EditableTimeline::mouseWheelMove (const juce::MouseEvent&, const juce::Mous
 }
 
 //==============================================================================
-// HumanDrummaEditor
 HumanDrummaEditor::HumanDrummaEditor (HumanDrummaProcessor& p)
     : AudioProcessorEditor (&p), processor (p), timeline (p)
 {
     setLookAndFeel (&studioLnf);
     setSize (920, 560);
 
-    // Header
     titleLabel.setText ("HumanDrumma", juce::dontSendNotification);
     titleLabel.setFont (juce::FontOptions (21.0f, juce::Font::bold));
     addAndMakeVisible (titleLabel);
@@ -496,7 +482,6 @@ HumanDrummaEditor::HumanDrummaEditor (HumanDrummaProcessor& p)
 
     addAndMakeVisible (timeline);
 
-    // --- Tab GROOVE ---
     loadAudioBtn.onClick = [this]
     {
         fileChooser = std::make_unique<juce::FileChooser> ("Selecciona un audio", juce::File {}, "*.wav;*.mp3;*.flac;*.aiff");
@@ -518,7 +503,7 @@ HumanDrummaEditor::HumanDrummaEditor (HumanDrummaProcessor& p)
     addAndMakeVisible (audioNameLabel);
 
     styleLabel.setText ("Estilo", juce::dontSendNotification);
-    meterLabel.setText ("Compás", juce::dontSendNotification);
+    meterLabel.setText (juce::String::fromUTF8 ("Compás"), juce::dontSendNotification);
     bpmLabel.setText ("BPM", juce::dontSendNotification);
     infoFooterLabel.setColour (juce::Label::textColourId, kTextMuted);
     for (auto* l : { &styleLabel, &meterLabel, &bpmLabel, &infoFooterLabel })
@@ -537,15 +522,21 @@ HumanDrummaEditor::HumanDrummaEditor (HumanDrummaProcessor& p)
     addAndMakeVisible (bpmSlider);
     addAndMakeVisible (bpmAutoBtn);
 
-    setupKnob (kickKnob,    kickLbl,    "KICK",     " %");
-    setupKnob (snareKnob,   snareLbl,   "SNARE",    " %");
-    setupKnob (cymKnob,     cymLbl,     "CYMBALS",  " %");
-    setupKnob (fillsKnob,   fillsLbl,   "FILLS",    " %");
-    setupKnob (followKnob,  followLbl,  "FOLLOW",   " %");
-    setupKnob (swingKnob,   swingLbl,   "SWING",    " %");
+    setupKnob (kickKnob,    kickLbl,    "KICK");
+    setupKnob (snareKnob,   snareLbl,   "SNARE");
+    setupKnob (cymKnob,     cymLbl,     "CYMBALS");
+    setupKnob (fillsKnob,   fillsLbl,   "FILLS");
+    setupKnob (followKnob,  followLbl,  "FOLLOW");
+    setupKnob (swingKnob,   swingLbl,   "SWING");
     setupKnob (humVelKnob,  humVelLbl,  "HUM VEL");
     setupKnob (humTimeKnob, humTimeLbl, "HUM TIME");
 
+    kickKnob.setNumDecimalPlacesToDisplay (0);
+    snareKnob.setNumDecimalPlacesToDisplay (0);
+    cymKnob.setNumDecimalPlacesToDisplay (0);
+    fillsKnob.setNumDecimalPlacesToDisplay (0);
+    followKnob.setNumDecimalPlacesToDisplay (0);
+    swingKnob.setNumDecimalPlacesToDisplay (1);
     humVelKnob.setNumDecimalPlacesToDisplay (0);
     humTimeKnob.setNumDecimalPlacesToDisplay (0);
 
@@ -587,27 +578,26 @@ HumanDrummaEditor::HumanDrummaEditor (HumanDrummaProcessor& p)
         addAndMakeVisible (*s);
     }
 
+    swingAutoBtn.setButtonText ("Swing auto");
     addAndMakeVisible (swingAutoBtn);
     addAndMakeVisible (liveMidiBtn);
 
-    // APVTS attachments
-    kickAtt     = std::make_unique<SliderAtt> (processor.apvts, "kick", kickKnob);
-    snareAtt    = std::make_unique<SliderAtt> (processor.apvts, "snare", snareKnob);
-    cymAtt      = std::make_unique<SliderAtt> (processor.apvts, "cym", cymKnob);
-    fillsAtt    = std::make_unique<SliderAtt> (processor.apvts, "fills", fillsKnob);
-    followAtt   = std::make_unique<SliderAtt> (processor.apvts, "follow", followKnob);
-    swingAtt    = std::make_unique<SliderAtt> (processor.apvts, "swing", swingKnob);
-    humVelAtt   = std::make_unique<SliderAtt> (processor.apvts, "humVel", humVelKnob);
-    humTimeAtt  = std::make_unique<SliderAtt> (processor.apvts, "humTime", humTimeKnob);
-    bpmAtt      = std::make_unique<SliderAtt> (processor.apvts, "bpm", bpmSlider);
-    startBarAtt = std::make_unique<SliderAtt> (processor.apvts, "startBar", startBarSlider);
-    channelAtt  = std::make_unique<SliderAtt> (processor.apvts, "channel", channelSlider);
-    styleAtt    = std::make_unique<ComboAtt>  (processor.apvts, "style", styleBox);
-    meterAtt    = std::make_unique<ComboAtt>  (processor.apvts, "meter", meterBox);
-    swingAutoAtt= std::make_unique<ButtonAtt> (processor.apvts, "swingAuto", swingAutoBtn);
-    liveMidiAtt = std::make_unique<ButtonAtt> (processor.apvts, "live", liveMidiBtn);
+    kickAtt      = std::make_unique<SliderAtt> (processor.apvts, "kick", kickKnob);
+    snareAtt     = std::make_unique<SliderAtt> (processor.apvts, "snare", snareKnob);
+    cymAtt       = std::make_unique<SliderAtt> (processor.apvts, "cym", cymKnob);
+    fillsAtt     = std::make_unique<SliderAtt> (processor.apvts, "fills", fillsKnob);
+    followAtt    = std::make_unique<SliderAtt> (processor.apvts, "follow", followKnob);
+    swingAtt     = std::make_unique<SliderAtt> (processor.apvts, "swing", swingKnob);
+    humVelAtt    = std::make_unique<SliderAtt> (processor.apvts, "humVel", humVelKnob);
+    humTimeAtt   = std::make_unique<SliderAtt> (processor.apvts, "humTime", humTimeKnob);
+    bpmAtt       = std::make_unique<SliderAtt> (processor.apvts, "bpm", bpmSlider);
+    startBarAtt  = std::make_unique<SliderAtt> (processor.apvts, "startBar", startBarSlider);
+    channelAtt   = std::make_unique<SliderAtt> (processor.apvts, "channel", channelSlider);
+    styleAtt     = std::make_unique<ComboAtt>  (processor.apvts, "style", styleBox);
+    meterAtt     = std::make_unique<ComboAtt>  (processor.apvts, "meter", meterBox);
+    swingAutoAtt = std::make_unique<ButtonAtt> (processor.apvts, "swingAuto", swingAutoBtn);
+    liveMidiAtt  = std::make_unique<ButtonAtt> (processor.apvts, "live", liveMidiBtn);
 
-    // --- Tab MIDI MAP ---
     mapHintLabel.setText ("Ajusta la nota MIDI de cada pieza para que coincida con SoloDrum 2 (ej. Kick = 36, Snare = 38).",
                           juce::dontSendNotification);
     mapHintLabel.setColour (juce::Label::textColourId, kTextMuted);
@@ -634,16 +624,15 @@ HumanDrummaEditor::HumanDrummaEditor (HumanDrummaProcessor& p)
         addChildComponent (ns);
 
         auto& ab = mapAuditionBtns[(size_t) i];
-        ab.setButtonText ("▶");
+        ab.setButtonText (juce::String::fromUTF8 ("▶"));
         ab.onClick = [this, i] { processor.auditionPiece (i); };
         addChildComponent (ab);
     }
 
-    // --- Tab IA (GEMINI) ---
-    aiTitleLbl.setText ("Asistente IA — Gemini 2.5 Flash", juce::dontSendNotification);
+    aiTitleLbl.setText (juce::String::fromUTF8 ("Asistente IA - Gemini 2.5 Flash"), juce::dontSendNotification);
     aiTitleLbl.setFont (juce::FontOptions (15.0f, juce::Font::bold));
     aiKeyLbl.setText ("API Key de Gemini (se guarda en tu PC):", juce::dontSendNotification);
-    aiPromptLbl.setText ("Instrucción musical (estilo, vibra, fills, ghost notes):", juce::dontSendNotification);
+    aiPromptLbl.setText (juce::String::fromUTF8 ("Instrucción musical (estilo, vibra, fills, ghost notes):"), juce::dontSendNotification);
     aiResultLbl.setColour (juce::Label::textColourId, kAccentCyan);
     aiResultLbl.setText ("Listo para generar o humanizar.", juce::dontSendNotification);
 
@@ -653,7 +642,7 @@ HumanDrummaEditor::HumanDrummaEditor (HumanDrummaProcessor& p)
 
     aiPromptEdit.setMultiLine (true);
     aiPromptEdit.setReturnKeyStartsNewLine (true);
-    aiPromptEdit.setTextToShowWhenEmpty ("Ej: Indie rock tipo Arctic Monkeys, bombo firme, ghost notes suaves en tarola y fill en el compás 8.", kTextMuted);
+    aiPromptEdit.setTextToShowWhenEmpty (juce::String::fromUTF8 ("Ej: Indie rock tipo Arctic Monkeys, bombo firme, ghost notes suaves en tarola y fill en el compás 8."), kTextMuted);
 
     aiSaveKeyBtn.onClick = [this]
     {
@@ -666,9 +655,9 @@ HumanDrummaEditor::HumanDrummaEditor (HumanDrummaProcessor& p)
     aiHumanizeBtn.onClick = [this] { runGemini (true); };
 
     for (juce::Component* c : std::initializer_list<juce::Component*> {
-         &aiTitleLbl, &aiKeyLbl, &aiKeyEdit, &aiSaveKeyBtn,
-         &aiPromptLbl, &aiPromptEdit, &aiGenerateBtn, &aiHumanizeBtn, &aiResultLbl })
-    addChildComponent (*c);
+             &aiTitleLbl, &aiKeyLbl, &aiKeyEdit, &aiSaveKeyBtn,
+             &aiPromptLbl, &aiPromptEdit, &aiGenerateBtn, &aiHumanizeBtn, &aiResultLbl })
+        addChildComponent (*c);
 
     processor.addChangeListener (this);
     setActiveTab (Tab::Groove);
@@ -707,14 +696,15 @@ void HumanDrummaEditor::setActiveTab (Tab t)
     const bool a = (t == Tab::GeminiAI);
 
     for (juce::Component* c : std::initializer_list<juce::Component*> {
-         &loadAudioBtn, &newVarBtn, &audioNameLabel, &styleLabel, &meterLabel,
-         &bpmLabel, &infoFooterLabel, &styleBox, &meterBox, &bpmSlider, &bpmAutoBtn,
-         &kickKnob, &snareKnob, &cymKnob, &fillsKnob, &followKnob, &swingKnob, &humVelKnob, &humTimeKnob,
-         &kickLbl, &snareLbl, &cymLbl, &fillsLbl, &followLbl, &swingLbl, &humVelLbl, &humTimeLbl,
-         &dragMidiBtn, &exportMidiBtn, &startBarLbl, &channelLbl, &startBarSlider, &channelSlider,
-         &swingAutoBtn, &liveMidiBtn })
-    c->setVisible (g);
+             &loadAudioBtn, &newVarBtn, &audioNameLabel, &styleLabel, &meterLabel,
+             &bpmLabel, &infoFooterLabel, &styleBox, &meterBox, &bpmSlider, &bpmAutoBtn,
+             &kickKnob, &snareKnob, &cymKnob, &fillsKnob, &followKnob, &swingKnob, &humVelKnob, &humTimeKnob,
+             &kickLbl, &snareLbl, &cymLbl, &fillsLbl, &followLbl, &swingLbl, &humVelLbl, &humTimeLbl,
+             &dragMidiBtn, &exportMidiBtn, &startBarLbl, &channelLbl, &startBarSlider, &channelSlider,
+             &swingAutoBtn, &liveMidiBtn })
+        c->setVisible (g);
 
+    bpmAutoBtn.setVisible (false);
 
     mapHintLabel.setVisible (m);
     for (int i = 0; i < hd::NumPieces; ++i)
@@ -725,9 +715,9 @@ void HumanDrummaEditor::setActiveTab (Tab t)
     }
 
     for (juce::Component* c : std::initializer_list<juce::Component*> {
-         &aiTitleLbl, &aiKeyLbl, &aiKeyEdit, &aiSaveKeyBtn,
-         &aiPromptLbl, &aiPromptEdit, &aiGenerateBtn, &aiHumanizeBtn, &aiResultLbl })
-    c->setVisible (a);
+             &aiTitleLbl, &aiKeyLbl, &aiKeyEdit, &aiSaveKeyBtn,
+             &aiPromptLbl, &aiPromptEdit, &aiGenerateBtn, &aiHumanizeBtn, &aiResultLbl })
+        c->setVisible (a);
 
     repaint();
 }
@@ -738,7 +728,7 @@ void HumanDrummaEditor::runGemini (bool humanizeMode)
     aiBusy = true;
     aiGenerateBtn.setEnabled (false);
     aiHumanizeBtn.setEnabled (false);
-    aiResultLbl.setText (humanizeMode ? "Humanizando patrón con Gemini..." : "Generando patrón con Gemini...",
+    aiResultLbl.setText (juce::String::fromUTF8 (humanizeMode ? "Humanizando patrón con Gemini..." : "Generando patrón con Gemini..."),
                          juce::dontSendNotification);
 
     hd::GeminiClient::Request req;
@@ -767,7 +757,7 @@ void HumanDrummaEditor::runGemini (bool humanizeMode)
         auto ptr = std::make_unique<hd::Pattern> (std::move (pat));
         const int count = (int) ptr->hits.size();
         safeThis->processor.applyExternalPattern (std::move (ptr), "IA: " + juce::String (count) + " golpes generados");
-        safeThis->aiResultLbl.setText ("¡Listo! Se aplicaron " + juce::String (count) + " golpes al timeline.",
+        safeThis->aiResultLbl.setText (juce::String::fromUTF8 ("¡Listo! Se aplicaron ") + juce::String (count) + " golpes al timeline.",
                                        juce::dontSendNotification);
     });
 }
@@ -816,7 +806,6 @@ void HumanDrummaEditor::paint (juce::Graphics& g)
     g.setGradientFill (bg);
     g.fillAll();
 
-    // Paneles inferiores según pestaña
     if (activeTab == Tab::Groove)
     {
         drawPanel (g, { 16.0f, 250.0f, 254.0f, 294.0f });
@@ -831,17 +820,14 @@ void HumanDrummaEditor::paint (juce::Graphics& g)
 
 void HumanDrummaEditor::resized()
 {
-    // Header
     titleLabel.setBounds (18, 12, 180, 32);
     tabGrooveBtn.setBounds (200, 14, 92, 30);
     tabMapBtn.setBounds    (298, 14, 96, 30);
     tabAiBtn.setBounds     (400, 14, 114, 30);
     statusLabel.setBounds  (526, 16, 380, 26);
 
-    // Timeline
     timeline.setBounds (16, 56, 888, 182);
 
-    // --- GROOVE ---
     audioNameLabel.setBounds (28, 262, 230, 22);
     loadAudioBtn.setBounds   (28, 288, 230, 32);
     newVarBtn.setBounds      (28, 328, 230, 32);
@@ -850,11 +836,9 @@ void HumanDrummaEditor::resized()
     meterLabel.setBounds     (28, 412, 62, 24);
     meterBox.setBounds       (92, 412, 166, 26);
     bpmLabel.setBounds       (28, 448, 42, 24);
-    bpmSlider.setBounds      (70, 448, 120, 24);
-    bpmAutoBtn.setBounds     (194, 448, 64, 24);
+    bpmSlider.setBounds      (70, 448, 188, 24);
     infoFooterLabel.setBounds (28, 504, 230, 24);
 
-    // Perillas (2 filas x 4)
     auto placeKnob = [] (juce::Slider& s, juce::Label& l, int x, int y)
     {
         l.setBounds (x, y, 92, 18);
@@ -870,7 +854,6 @@ void HumanDrummaEditor::resized()
     placeKnob (humVelKnob,  humVelLbl,  kx0 + 200, 406);
     placeKnob (humTimeKnob, humTimeLbl, kx0 + 300, 406);
 
-    // Panel derecho
     dragMidiBtn.setBounds   (740, 266, 152, 48);
     exportMidiBtn.setBounds (740, 326, 152, 32);
     startBarLbl.setBounds   (740, 376, 48, 24);
@@ -880,7 +863,6 @@ void HumanDrummaEditor::resized()
     swingAutoBtn.setBounds  (740, 456, 140, 24);
     liveMidiBtn.setBounds   (740, 488, 150, 24);
 
-    // --- MIDI MAP ---
     mapHintLabel.setBounds (32, 262, 850, 24);
     const int cols = 4;
     for (int i = 0; i < hd::NumPieces; ++i)
@@ -894,7 +876,6 @@ void HumanDrummaEditor::resized()
         mapAuditionBtns[(size_t) i].setBounds (x + 170, y, 30, 24);
     }
 
-    // --- IA (GEMINI) ---
     aiTitleLbl.setBounds    (34, 266, 400, 26);
     aiKeyLbl.setBounds      (34, 302, 280, 22);
     aiKeyEdit.setBounds     (34, 326, 690, 28);
