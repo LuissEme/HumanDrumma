@@ -621,14 +621,14 @@ HumanDrummaEditor::HumanDrummaEditor (HumanDrummaProcessor& p)
 
         auto& ns = mapNoteSliders[(size_t) i];
         ns.setRange (0, 127, 1);
-        ns.setValue ((double) map.notes[(size_t) i], juce::dontSendNotification);
+        ns.setValue ((double) map[(size_t) i], juce::dontSendNotification);
         ns.setSliderStyle (juce::Slider::IncDecButtons);
         ns.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 44, 24);
         ns.setNumDecimalPlacesToDisplay (0);
         ns.onValueChange = [this, i]
         {
             auto m = processor.getDrumMap();
-            m.notes[(size_t) i] = (int) mapNoteSliders[(size_t) i].getValue();
+            m[(size_t) i] = (int) mapNoteSliders[(size_t) i].getValue();
             processor.setDrumMap (m);
         };
         addChildComponent (ns);
@@ -665,9 +665,10 @@ HumanDrummaEditor::HumanDrummaEditor (HumanDrummaProcessor& p)
     aiHumanizeBtn.setColour (juce::TextButton::buttonColourId, juce::Colour (0xff21785b));
     aiHumanizeBtn.onClick = [this] { runGemini (true); };
 
-    for (auto* c : { (juce::Component*) &aiTitleLbl, &aiKeyLbl, &aiKeyEdit, &aiSaveKeyBtn,
-                     &aiPromptLbl, &aiPromptEdit, &aiGenerateBtn, &aiHumanizeBtn, &aiResultLbl })
-        addChildComponent (*c);
+    for (juce::Component* c : std::initializer_list<juce::Component*> {
+         &aiTitleLbl, &aiKeyLbl, &aiKeyEdit, &aiSaveKeyBtn,
+         &aiPromptLbl, &aiPromptEdit, &aiGenerateBtn, &aiHumanizeBtn, &aiResultLbl })
+    addChildComponent (*c);
 
     processor.addChangeListener (this);
     setActiveTab (Tab::Groove);
@@ -705,13 +706,15 @@ void HumanDrummaEditor::setActiveTab (Tab t)
     const bool m = (t == Tab::MidiMap);
     const bool a = (t == Tab::GeminiAI);
 
-    for (auto* c : { (juce::Component*) &loadAudioBtn, &newVarBtn, &audioNameLabel, &styleLabel, &meterLabel,
-                     &bpmLabel, &infoFooterLabel, &styleBox, &meterBox, &bpmSlider, &bpmAutoBtn,
-                     &kickKnob, &snareKnob, &cymKnob, &fillsKnob, &followKnob, &swingKnob, &humVelKnob, &humTimeKnob,
-                     &kickLbl, &snareLbl, &cymLbl, &fillsLbl, &followLbl, &swingLbl, &humVelLbl, &humTimeLbl,
-                     &dragMidiBtn, &exportMidiBtn, &startBarLbl, &channelLbl, &startBarSlider, &channelSlider,
-                     &swingAutoBtn, &liveMidiBtn })
-        c->setVisible (g);
+    for (juce::Component* c : std::initializer_list<juce::Component*> {
+         &loadAudioBtn, &newVarBtn, &audioNameLabel, &styleLabel, &meterLabel,
+         &bpmLabel, &infoFooterLabel, &styleBox, &meterBox, &bpmSlider, &bpmAutoBtn,
+         &kickKnob, &snareKnob, &cymKnob, &fillsKnob, &followKnob, &swingKnob, &humVelKnob, &humTimeKnob,
+         &kickLbl, &snareLbl, &cymLbl, &fillsLbl, &followLbl, &swingLbl, &humVelLbl, &humTimeLbl,
+         &dragMidiBtn, &exportMidiBtn, &startBarLbl, &channelLbl, &startBarSlider, &channelSlider,
+         &swingAutoBtn, &liveMidiBtn })
+    c->setVisible (g);
+
 
     mapHintLabel.setVisible (m);
     for (int i = 0; i < hd::NumPieces; ++i)
@@ -721,9 +724,10 @@ void HumanDrummaEditor::setActiveTab (Tab t)
         mapAuditionBtns[(size_t) i].setVisible (m);
     }
 
-    for (auto* c : { (juce::Component*) &aiTitleLbl, &aiKeyLbl, &aiKeyEdit, &aiSaveKeyBtn,
-                     &aiPromptLbl, &aiPromptEdit, &aiGenerateBtn, &aiHumanizeBtn, &aiResultLbl })
-        c->setVisible (a);
+    for (juce::Component* c : std::initializer_list<juce::Component*> {
+         &aiTitleLbl, &aiKeyLbl, &aiKeyEdit, &aiSaveKeyBtn,
+         &aiPromptLbl, &aiPromptEdit, &aiGenerateBtn, &aiHumanizeBtn, &aiResultLbl })
+    c->setVisible (a);
 
     repaint();
 }
