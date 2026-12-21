@@ -198,6 +198,19 @@ void HumanDrummaProcessor::newVariation()
     }
 }
 
+void HumanDrummaProcessor::applyExternalPattern (std::unique_ptr<hd::Pattern> p, const juce::String& status)
+{
+    if (p == nullptr)
+        return;
+
+    publishPattern (std::move (p));
+    if (status.isNotEmpty())
+        statusText = status;
+    sendChangeMessage();
+}
+
+
+
 //==============================================================================
 // Carga / analisis de audio
 void HumanDrummaProcessor::stopAnalysis()
