@@ -265,10 +265,10 @@ void GeminiClient::generatePatternAsync (
         url = url.withPOSTData (juce::JSON::toString (juce::var (bodyObj)));
 
         int statusCode = 0;
-        juce::URL::InputStreamOptions opts (juce::URL::ParameterHandling::inPostData);
-        opts = opts.withExtraHeaders ("Content-Type: application/json\r\n")
-                   .withConnectionTimeoutMs (25000)
-                   .withStatusCode (&statusCode);
+         auto opts = juce::URL::InputStreamOptions (juce::URL::ParameterHandling::inPostData)
+                        .withExtraHeaders ("Content-Type: application/json\r\n")
+                        .withConnectionTimeoutMs (25000)
+                        .withStatusCode (&statusCode);
 
         auto stream = url.createInputStream (opts);
         if (stream == nullptr)
