@@ -267,15 +267,15 @@ void GeminiClient::generatePatternAsync (
         int statusCode = 0;
         auto opts = juce::URL::InputStreamOptions (juce::URL::ParameterHandling::inAddress)
                         .withExtraHeaders ("Content-Type: application/json\r\n")
-                        .withConnectionTimeoutMs (25000)
+                        .withConnectionTimeoutMs (60000)
                         .withStatusCode (&statusCode);
 
         auto stream = url.createInputStream (opts);
         if (stream == nullptr)
         {
-            juce::MessageManager::callAsync ([onComplete]
+            juce::MessageManager::callAsync ([onComplete, statusCode]
             {
-                onComplete (false, {}, "No se pudo conectar con la API de Gemini.");
+                onComplete (false, {}, "No se pudo conectar (codigo " + juce::String (statusCode) + "). Revisa internet/timeout.");
             });
             return;
         }
