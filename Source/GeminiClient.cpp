@@ -265,7 +265,7 @@ void GeminiClient::generatePatternAsync (
         url = url.withPOSTData (juce::JSON::toString (juce::var (bodyObj)));
 
         int statusCode = 0;
-         auto opts = juce::URL::InputStreamOptions (juce::URL::ParameterHandling::inPostData)
+        auto opts = juce::URL::InputStreamOptions (juce::URL::ParameterHandling::inAddress)
                         .withExtraHeaders ("Content-Type: application/json\r\n")
                         .withConnectionTimeoutMs (25000)
                         .withStatusCode (&statusCode);
@@ -283,14 +283,14 @@ void GeminiClient::generatePatternAsync (
         const auto responseStr = stream->readEntireStreamAsString();
         if (statusCode < 200 || statusCode >= 300)
         {
-            juce::MessageManager::callAsync ([onComplete, statusCode]
+            juce::String detail = responseStr.substring (0, 140).replaceCharacters ("\r\n", "  ");
+            juce::MessageManager::callAsync ([onComplete, statusCode, detail]
             {
-                onComplete (false, {}, "Error HTTP " + juce::String (statusCode) + " desde Gemini.");
+                onComplete (false, {}, "HTTP " + juce::String (statusCode) + ": " + detail);
             });
             return;
         }
 
-        // Extraer candidates[0].content.parts[0].text
         const auto respJson = juce::JSON::parse (responseStr);
         juce::String modelText;
         if (auto* root = respJson.getDynamicObject())
